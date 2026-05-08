@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中文詞語測驗</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, "Microsoft JhengHei", "PingFang HK", sans-serif;
+  background: #f4f4f4;
+  color: #222;
+}
+
+header {
+  background: #222;
+  color: white;
+  text-align: center;
+  padding: 2vh 2vw;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.44rem, 4.32vw, 3.24rem);
+}
+
+main {
+  width: min(96vw, 1200px);
+  margin: auto;
+  padding: 2vh 1vw;
+}
+
+.quiz-box {
+  background: white;
+  border-radius: 24px;
+  padding: clamp(14px, 3vw, 34px);
+  border: 2px solid #ddd;
+  box-shadow: 0 10px 0 #cfcfcf, 0 18px 28px rgba(0,0,0,0.18);
+}
+
+.top-controls,
+.button-row {
+  display: grid;
+  gap: clamp(8px, 2vw, 18px);
+  margin-bottom: 2vh;
+}
+
+.top-controls { grid-template-columns: 0.8fr 1.4fr 1.4fr 1fr 1fr; }
+.button-row { grid-template-columns: repeat(4, 1fr); margin-top: 2vh; }
+
+select, button, input {
+  font-size: clamp(0.576rem, 1.728vw, 1.152rem);
+  padding: clamp(10px, 2vw, 20px);
+  border-radius: 16px;
+  border: 2px solid #bbb;
+  background: white;
+}
+
+button {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+#progressText {
+  text-align: center;
+  font-size: clamp(0.6912rem, 2.304vw, 1.8432rem);
+  font-weight: bold;
+  margin: 1vh 0 2vh;
+}
+
+.answer-slots {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 18px);
+  min-height: clamp(70px, 14vw, 150px);
+  margin: 2vh 0;
+}
+
+.char-slot {
+  width: clamp(58px, 13vw, 115px);
+  height: clamp(58px, 13vw, 115px);
+  border: 4px dashed #888;
+  border-radius: 18px;
+  background: white;
+  font-size: clamp(1.296rem, 5.184vw, 3.24rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.char-slot.filled {
+  border-style: solid;
+  background: #eef6ff;
+}
+
+.char-slot.over {
+  border-color: #006fd6;
+  background: #dbeafe;
+}
+
+.free-input {
+  margin: 0 0 0;
+}
+
+.free-input input {
+  width: 100%;
+  font-size: clamp(1.296rem, 4.32vw, 2.88rem);
+  text-align: center;
+  font-weight: bold;
+  border: 4px solid #666;
+  min-height: clamp(64px, 12vw, 120px);
+}
+
+.status {
+  text-align: center;
+  min-height: clamp(42px, 8vw, 90px);
+  font-size: clamp(1.44rem, 5.04vw, 3.6rem);
+  font-weight: 900;
+}
+
+.correct { color: #15803d; }
+.wrong { color: #dc2626; }
+
+.pool-box {
+  margin-top: 0;
+  padding: clamp(12px, 3vw, 28px);
+  border: 4px solid #333;
+  border-radius: 22px;
+  background: #fafafa;
+}
+
+.char-pool {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 16px);
+  max-height: calc((clamp(54px, 12vw, 105px) * 2) + clamp(8px, 2vw, 16px) + 10px);
+  overflow-y: auto;
+  padding-right: 8px;
+  overscroll-behavior: contain;
+}
+
+.char-tile {
+  width: clamp(54px, 12vw, 105px);
+  height: clamp(54px, 12vw, 105px);
+  border-radius: 18px;
+  border: 2px solid #aaa;
+  background: linear-gradient(#fff, #ddd);
+  box-shadow: 0 5px 0 #aaa;
+  font-size: clamp(1.2312rem, 4.536vw, 2.916rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.char-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #aaa;
+}
+
+.char-tile.used {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#loadMessage {
+  text-align: center;
+  color: #b91c1c;
+  font-size: clamp(0.864rem, 2.88vw, 1.728rem);
+  font-weight: bold;
+  line-height: 1.6;
+}
+
+.hidden { display: none; }
+
+@media (max-width: 700px) {
+  .top-controls { grid-template-columns: 1fr; }
+  .button-row { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>中文詞語測驗</h1>
+</header>
+
+<main>
+  <div id="loadMessage"></div>
+
+  <div id="quizArea" class="quiz-box hidden">
+    <div class="top-controls">
+      <select id="testSelect"></select>
+      <select id="cantoneseVoice"></select>
+      <select id="mandarinVoice"></select>
+      <button id="replayCantoneseBtn">粵語 Replay</button>
+      <button id="replayMandarinBtn">國語 Replay</button>
+    </div>
+
+    <div id="progressText"></div>
+
+    <div id="answerSlots" class="answer-slots"></div>
+
+    <div class="free-input">
+      <input id="freeInput" type="text">
+    </div>
+
+    <div id="statusText" class="status"></div>
+
+    <div class="pool-box">
+      <div id="charPool" class="char-pool"></div>
+    </div>
+
+    <div class="button-row">
+      <button id="prevBtn">上一題</button>
+      <button id="nextBtn">下一題</button>
+      <button id="checkBtn">檢查</button>
+      <button id="clearBtn">清除</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const WORD_FILE_NAME = "word.txt";
+
+const loadMessage = document.getElementById("loadMessage");
+const quizArea = document.getElementById("quizArea");
+const testSelect = document.getElementById("testSelect");
+const cantoneseVoiceSelect = document.getElementById("cantoneseVoice");
+const mandarinVoiceSelect = document.getElementById("mandarinVoice");
+const replayCantoneseBtn = document.getElementById("replayCantoneseBtn");
+const replayMandarinBtn = document.getElementById("replayMandarinBtn");
+const progressText = document.getElementById("progressText");
+const answerSlots = document.getElementById("answerSlots");
+const statusText = document.getElementById("statusText");
+const charPool = document.getElementById("charPool");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const checkBtn = document.getElementById("checkBtn");
+const clearBtn = document.getElementById("clearBtn");
+const freeInput = document.getElementById("freeInput");
+
+let tests = [];
+let currentTestIndex = 0;
+let currentTest = [];
+let currentQuestionIndex = 0;
+let voices = [];
+let autoReadTimer = null;
+let draggedChar = "";
+let touchSelectedChar = "";
+let touchSelectedTile = null;
+let draggedFromSlot = null;
+let lastResult = "";
+let audioContext = null;
+
+async function autoLoadWordFile() {
+  try {
+    const response = await fetch(WORD_FILE_NAME, { cache: "no-store" });
+    if (!response.ok) throw new Error("word.txt not found");
+
+    const text = await response.text();
+    tests = parseTests(text);
+
+    if (!tests.length) throw new Error("No valid test found");
+
+    renderTestSelect();
+    startTest(0);
+    quizArea.classList.remove("hidden");
+    loadMessage.textContent = "";
+  } catch (error) {
+    loadMessage.innerHTML =
+      "讀取 word.txt 失敗。<br>" +
+      "請確認這個 HTML 檔與 word.txt 放在同一個 directory。<br><br>" +
+      "如直接 double click 開不到，請在該 folder 執行：<br>" +
+      "<code>python3 -m http.server</code><br>" +
+      "然後開 <code>http://localhost:8000/</code>";
+  }
+}
+
+function parseTests(rawText) {
+  const testsArray = [];
+  let currentBlock = [];
+
+  rawText.split(/\r?\n/).forEach(line => {
+    const trimmed = line.trim();
+
+    if (!trimmed) return;
+
+    if (/^={3,}$/.test(trimmed)) {
+      if (currentBlock.length > 0) {
+        testsArray.push(currentBlock);
+        currentBlock = [];
+      }
+      return;
+    }
+
+    const parts = trimmed.split("||");
+
+    if (parts.length < 3) return;
+
+    currentBlock.push({
+      word: parts[0].trim(),
+      cantonese: parts[1].trim(),
+      mandarin: parts.slice(2).join("||").trim()
+    });
+  });
+
+  if (currentBlock.length > 0) {
+    testsArray.push(currentBlock);
+  }
+
+  return testsArray;
+}
+
+function renderTestSelect() {
+  testSelect.innerHTML = "";
+
+  tests.forEach((_, index) => {
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = "Test " + (index + 1);
+    testSelect.appendChild(option);
+  });
+}
+
+function startTest(index) {
+  currentTestIndex = Number(index);
+  currentTest = tests[currentTestIndex];
+  currentQuestionIndex = 0;
+  renderQuestion(true);
+}
+
+function splitChars(text) {
+  return Array.from(text).filter(char => char.trim() !== "");
+}
+
+function getPoolChars() {
+  const set = new Set();
+
+  currentTest.forEach(item => {
+    splitChars(item.word).forEach(char => set.add(char));
+  });
+
+  return shuffle([...set]);
+}
+
+function shuffle(array) {
+  const copied = [...array];
+
+  for (let i = copied.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copied[i], copied[j]] = [copied[j], copied[i]];
+  }
+
+  return copied;
+}
+
+function renderPool() {
+  charPool.innerHTML = "";
+
+  getPoolChars().forEach(char => {
+    const tile = document.createElement("div");
+    tile.className = "char-tile";
+    tile.textContent = char;
+    tile.draggable = true;
+    tile.dataset.char = char;
+
+    tile.addEventListener("dragstart", event => {
+      draggedChar = char;
+      touchSelectedTile = tile;
+      event.dataTransfer.setData("text/plain", char);
+    });
+
+    tile.addEventListener("click", () => {
+      touchSelectedChar = char;
+      touchSelectedTile = tile;
+    });
+
+    tile.addEventListener("touchstart", () => {
+      touchSelectedChar = char;
+      touchSelectedTile = tile;
+    }, { passive: true });
+
+    charPool.appendChild(tile);
+  });
+}
+
+function renderQuestion(autoRead) {
+  clearTimeout(autoReadTimer);
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+
+  const question = getCurrentQuestion();
+
+  answerSlots.innerHTML = "";
+  freeInput.value = "";
+  statusText.textContent = "";
+  statusText.className = "status";
+  renderPool();
+  draggedChar = "";
+  touchSelectedChar = "";
+  touchSelectedTile = null;
+  draggedFromSlot = null;
+  lastResult = "";
+
+  splitChars(question.word).forEach(() => {
+    const slot = document.createElement("div");
+    slot.className = "char-slot";
+    slot.draggable = true;
+    slot.dataset.char = "";
+
+    slot.addEventListener("dragstart", event => {
+      if (!slot.dataset.char) {
+        event.preventDefault();
+        return;
+      }
+      draggedChar = slot.dataset.char;
+      draggedFromSlot = slot;
+      touchSelectedTile = null;
+      event.dataTransfer.setData("text/plain", draggedChar);
+    });
+
+    slot.addEventListener("dragover", event => {
+      event.preventDefault();
+      slot.classList.add("over");
+    });
+
+    slot.addEventListener("dragleave", () => {
+      slot.classList.remove("over");
+    });
+
+    slot.addEventListener("drop", event => {
+      event.preventDefault();
+      slot.classList.remove("over");
+      const char = event.dataTransfer.getData("text/plain") || draggedChar;
+      if (!char) return;
+
+      if (draggedFromSlot && draggedFromSlot !== slot) {
+        clearSlotWithoutRestoringPool(draggedFromSlot);
+      }
+
+      fillSlot(slot, char, draggedFromSlot);
+      if (touchSelectedTile) touchSelectedTile.classList.add("used");
+      draggedChar = "";
+      draggedFromSlot = null;
+      touchSelectedTile = null;
+      autoCheckAnswer();
+    });
+
+    slot.addEventListener("click", () => {
+      if (touchSelectedChar) {
+        fillSlot(slot, touchSelectedChar);
+        if (touchSelectedTile) touchSelectedTile.classList.add("used");
+        touchSelectedChar = "";
+        touchSelectedTile = null;
+      } else {
+        clearSlot(slot);
+      }
+      autoCheckAnswer();
+    });
+
+    answerSlots.appendChild(slot);
+  });
+
+  progressText.textContent = "第 " + (currentQuestionIndex + 1) + " / " + currentTest.length + " 題";
+  updateButtons();
+
+  if (autoRead) {
+    autoReadTimer = setTimeout(() => {
+      speakCantonese(question.cantonese);
+    }, 350);
+  }
+}
+
+function fillSlot(slot, char, sourceSlot = null) {
+  const oldChar = slot.dataset.char;
+
+  if (oldChar && oldChar !== char) {
+    restoreOneUsedTile(oldChar);
+  }
+
+  slot.textContent = char;
+  slot.dataset.char = char;
+  slot.classList.add("filled");
+}
+
+function clearSlotWithoutRestoringPool(slot) {
+  slot.textContent = "";
+  slot.dataset.char = "";
+  slot.classList.remove("filled");
+}
+
+function restoreOneUsedTile(char) {
+  const usedTile = [...document.querySelectorAll(".char-tile.used")]
+    .find(tile => tile.dataset.char === char);
+
+  if (usedTile) {
+    usedTile.classList.remove("used");
+  }
+}
+
+function clearSlot(slot) {
+  const oldChar = slot.dataset.char;
+  if (oldChar) {
+    restoreOneUsedTile(oldChar);
+  }
+
+  slot.textContent = "";
+  slot.dataset.char = "";
+  slot.classList.remove("filled");
+}
+
+function getCurrentQuestion() {
+  return currentTest[currentQuestionIndex];
+}
+
+function getCurrentAnswer() {
+  return [...document.querySelectorAll(".char-slot")]
+    .map(slot => slot.dataset.char || "")
+    .join("");
+}
+
+function allSlotsFilled() {
+  return [...document.querySelectorAll(".char-slot")]
+    .every(slot => slot.dataset.char);
+}
+
+function autoCheckAnswer() {
+  const question = getCurrentQuestion();
+
+  if (!allSlotsFilled()) {
+    statusText.textContent = "";
+    statusText.className = "status";
+    return;
+  }
+
+  if (getCurrentAnswer() === question.word) {
+    showResult("correct");
+  } else {
+    showResult("wrong");
+  }
+}
+
+function checkAnswer() {
+  const question = getCurrentQuestion();
+  const slotAnswer = getCurrentAnswer();
+  const typedAnswer = freeInput.value.trim();
+  const answer = typedAnswer || slotAnswer;
+
+  if (!answer) {
+    statusText.textContent = "";
+    statusText.className = "status";
+    return;
+  }
+
+  if (answer === question.word) {
+    showResult("correct");
+  } else {
+    showResult("wrong");
+  }
+}
+
+function clearAnswer() {
+  document.querySelectorAll(".char-slot").forEach(clearSlot);
+  document.querySelectorAll(".char-tile.used").forEach(tile => tile.classList.remove("used"));
+  freeInput.value = "";
+  statusText.textContent = "";
+  statusText.className = "status";
+  lastResult = "";
+}
+
+function showResult(result) {
+  if (result === "correct") {
+    statusText.textContent = "答啱！";
+    statusText.className = "status correct";
+    if (lastResult !== "correct") playDingSound();
+    lastResult = "correct";
+  } else {
+    statusText.textContent = "答錯！";
+    statusText.className = "status wrong";
+    if (lastResult !== "wrong") playDumSound();
+    lastResult = "wrong";
+  }
+}
+
+function getAudioContext() {
+  if (!audioContext) {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioContext;
+}
+
+function playTone(frequency, startTime, duration, volume, type = "sine") {
+  const ctx = getAudioContext();
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, startTime);
+  gain.gain.setValueAtTime(volume, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration);
+}
+
+function playDingSound() {
+  const ctx = getAudioContext();
+  const now = ctx.currentTime;
+  playTone(880, now, 0.12, 0.25, "sine");
+  playTone(1320, now + 0.11, 0.18, 0.22, "sine");
+}
+
+function playDumSound() {
+  const ctx = getAudioContext();
+  const now = ctx.currentTime;
+  playTone(130, now, 0.28, 0.32, "triangle");
+}
+
+function updateButtons() {
+  prevBtn.disabled = currentQuestionIndex === 0;
+  nextBtn.disabled = currentQuestionIndex === currentTest.length - 1;
+}
+
+function previousQuestion() {
+  if (currentQuestionIndex === 0) return;
+  currentQuestionIndex--;
+  renderQuestion(true);
+}
+
+function nextQuestion() {
+  if (currentQuestionIndex === currentTest.length - 1) return;
+  currentQuestionIndex++;
+  renderQuestion(true);
+}
+
+function normalizeVoiceName(name) {
+  return (name || "")
+    .replace(/\s+/g, "")
+    .replace(/-/g, "")
+    .toLowerCase();
+}
+
+function isCantoneseVoice(voice) {
+  const name = normalizeVoiceName(voice.name);
+  const lang = (voice.lang || "").toLowerCase();
+
+  return (
+    name.includes("善怡") ||
+    name.includes("google粵語") ||
+    name.includes("google粤语") ||
+    name.includes("googlecantonese") ||
+    (name.includes("google") && (lang.includes("zh-hk") || lang.includes("yue")))
+  );
+}
+
+function isMandarinVoice(voice) {
+  const name = normalizeVoiceName(voice.name);
+  const lang = (voice.lang || "").toLowerCase();
+
+  if (lang.includes("zh-hk") || lang.includes("yue") || name.includes("粵語") || name.includes("粤语") || name.includes("cantonese")) {
+    return false;
+  }
+
+  return (
+    name.includes("google普通話") ||
+    name.includes("google普通话") ||
+    name.includes("google國語") ||
+    name.includes("google国语") ||
+    name.includes("googlemandarin") ||
+    name.includes("googlechinese") ||
+    name.includes("google中文") ||
+    (name.includes("google") && (
+      lang.includes("zh-cn") ||
+      lang.includes("zh-tw") ||
+      lang.includes("cmn")
+    ))
+  );
+}
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) return;
+
+  voices = speechSynthesis.getVoices();
+
+  fillVoiceSelect(
+    cantoneseVoiceSelect,
+    voices.filter(isCantoneseVoice),
+    "找不到善怡 / Google 粵語"
+  );
+
+  fillVoiceSelect(
+    mandarinVoiceSelect,
+    voices.filter(isMandarinVoice),
+    "找不到 Google 普通話 / Google 國語"
+  );
+}
+
+function fillVoiceSelect(select, voiceList, emptyText) {
+  const oldValue = select.value;
+  select.innerHTML = "";
+
+  if (!voiceList.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = emptyText;
+    select.appendChild(option);
+    return;
+  }
+
+  voiceList.forEach(voice => {
+    const option = document.createElement("option");
+    option.value = voice.name;
+    option.textContent = voice.name + " — " + voice.lang;
+    select.appendChild(option);
+  });
+
+  if ([...select.options].some(option => option.value === oldValue)) {
+    select.value = oldValue;
+  }
+}
+
+function getSelectedVoice(select) {
+  return voices.find(voice => voice.name === select.value) || null;
+}
+
+function speak(text, select, fallbackLang) {
+  if (!("speechSynthesis" in window)) return;
+
+  const voice = getSelectedVoice(select);
+  if (!voice) return;
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang || fallbackLang;
+  utterance.rate = 0.85;
+  utterance.pitch = 1;
+
+  speechSynthesis.speak(utterance);
+}
+
+function speakCantonese(text) {
+  speak(text, cantoneseVoiceSelect, "zh-HK");
+}
+
+function speakMandarin(text) {
+  speak(text, mandarinVoiceSelect, "zh-CN");
+}
+
+testSelect.addEventListener("change", () => startTest(testSelect.value));
+replayCantoneseBtn.addEventListener("click", () => speakCantonese(getCurrentQuestion().cantonese));
+replayMandarinBtn.addEventListener("click", () => speakMandarin(getCurrentQuestion().mandarin));
+prevBtn.addEventListener("click", previousQuestion);
+nextBtn.addEventListener("click", nextQuestion);
+checkBtn.addEventListener("click", () => {
+  // 只檢查答案欄（拖放）
+  const question = getCurrentQuestion();
+  const slotAnswer = getCurrentAnswer();
+
+  if (!slotAnswer) {
+    statusText.textContent = "";
+    statusText.className = "status";
+    return;
+  }
+
+  if (slotAnswer === question.word) {
+    showResult("correct");
+  } else {
+    showResult("wrong");
+  }
+});
+clearBtn.addEventListener("click", clearAnswer);
+// 自由輸入欄不作正誤檢查
+freeInput.addEventListener("input", () => {
+  // no-op
+});
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+  setTimeout(loadVoices, 500);
+  setTimeout(loadVoices, 1500);
+  setTimeout(loadVoices, 3000);
+  setTimeout(loadVoices, 5000);
+} else {
+  cantoneseVoiceSelect.innerHTML = "<option>Browser 不支援語音</option>";
+  mandarinVoiceSelect.innerHTML = "<option>Browser 不支援語音</option>";
+}
+
+autoLoadWordFile();
+</script>
+</body>
+</html>
